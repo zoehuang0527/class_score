@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183832">
+  <title>班級考試成績</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">分</span> 班級成績簿</div>
+      <div class="account">
+        <span id="mode" class="mode" hidden></span>
+        <button type="button" id="sign-out" class="sign-out" hidden>登出</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="access" class="card access">
+      <h1>班級考試成績</h1>
+      <p id="access-message" role="status">正在載入…</p>
+      <form id="sign-in" hidden>
+        <label>電子郵件<input type="email" name="email" autocomplete="username" required></label>
+        <label>密碼<input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="error" role="alert" hidden></p>
+        <button class="primary" type="submit">登入</button>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <div class="page-heading">
+        <div><h1>班級考試成績</h1><p>登記考試分數、追蹤訂正進度，查看全班成績分布。</p></div>
+        <button class="primary" type="button" id="new-item"><span aria-hidden="true">＋</span> 新增考試</button>
+      </div>
+      <nav class="views" aria-label="考試紀錄檢視">
+        <button type="button" data-view="active" aria-pressed="true">進行中</button>
+        <button type="button" data-view="archive" aria-pressed="false">封存紀錄</button>
+        <button type="button" data-view="student" aria-pressed="false">學生考試紀錄</button>
+      </nav>
+      <p class="error" id="load-error" role="alert" hidden></p>
+      <div class="workspace" id="item-workspace">
+        <aside class="card items" aria-labelledby="items-title">
+          <div class="list-heading"><h2 id="items-title">考試清單</h2><span id="item-count"></span></div>
+          <div id="item-list"></div>
+        </aside>
+        <section class="card detail" id="detail" aria-labelledby="item-title">
+          <div id="empty-detail"><h2 id="empty-title">正在載入考試…</h2></div>
+          <div id="item-detail" hidden>
+            <div class="detail-heading">
+              <div>
+                <div class="item-meta"><span id="item-classification" class="category classification"></span><span id="item-source"></span><time id="item-date"></time></div>
+                <h2 id="item-title"></h2>
+                <p id="item-description" hidden></p>
+              </div>
+              <div class="detail-actions">
+                <button type="button" class="outline" id="mark-all"><span aria-hidden="true">✓</span> 一鍵已交</button>
+                <button type="button" class="outline" id="archive-item">封存考試</button>
+                <button type="button" class="outline" id="restore-item" hidden>還原考試</button>
+              </div>
+            </div>
+            <section class="analysis" aria-labelledby="analysis-title">
+              <div class="analysis-summary">
+                <h3 id="analysis-title">成績分析</h3>
+                <div class="mean"><strong id="average"></strong><span>全班平均</span></div>
+                <p id="graded-count"></p>
+              </div>
+              <div class="distribution">
+                <h4>分數分布 <span>每 10 分一組</span></h4>
+                <ol id="histogram" class="histogram" aria-label="各組人數，最後一組包含 100 分"></ol>
+                <p>組距下限（分）</p>
+              </div>
+            </section>
+            <div class="progress-area">
+              <div class="progress-heading"><span>訂正繳交進度</span><strong id="progress-text"></strong></div>
+              <div id="progress-bar" class="progress-bar" role="img"></div>
+              <ul id="legend" class="legend"></ul>
+            </div>
+            <div class="roster-heading"><h3>分數與訂正登記</h3><span>0～100 分，最多兩位小數 · Enter 跳下一格</span></div>
+            <div id="roster" class="roster"></div>
+          </div>
+        </section>
+      </div>
+      <section id="student-history" class="card student-history" aria-labelledby="student-history-title" hidden>
+        <div class="history-heading">
+          <div>
+            <h2 id="student-history-title">學生考試紀錄</h2>
+            <p>依考試類型分組，組內依科目排列。</p>
+          </div>
+          <label>學生座號<select id="history-student"></select></label>
+        </div>
+        <p id="history-summary" role="status"></p>
+        <div id="history-groups" class="history-groups"></div>
+      </section>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </div>
+  </main>
+  <dialog id="item-dialog" aria-labelledby="dialog-title">
+    <form id="item-form">
+      <div class="dialog-heading"><h2 id="dialog-title">新增考試</h2><button class="close" type="button" aria-label="關閉">×</button></div>
+      <div class="exam-fields">
+        <label>科目<select name="subject" required autofocus><option value="">請選擇科目</option></select></label>
+        <label>類型<select name="examType" required><option value="">請選擇類型</option></select></label>
+      </div>
+      <label>項目<input name="title" maxlength="100" required></label>
+      <label>考試日期<input name="examDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+      <label>備註（選填）<textarea name="detail" maxlength="1500" rows="3"></textarea></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="outline cancel">取消</button><button type="submit" class="primary">新增考試</button></div>
+    </form>
+  </dialog>
+  <dialog id="archive-dialog" aria-labelledby="archive-title">
+    <form method="dialog">
+      <div class="dialog-heading"><h2 id="archive-title">封存考試</h2></div>
+      <p id="archive-message"></p>
+      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>取消</button><button class="primary" value="archive">確認封存</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

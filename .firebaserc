@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "class-contact-zoe-20261206"
+  },
+  "targets": {
+    "class-contact-zoe-20261206": {
+      "hosting": {
+        "score": [
+          "class-score-zoe-20261206"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
