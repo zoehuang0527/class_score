@@ -21,10 +21,16 @@ python3 -m http.server 43273 --bind 127.0.0.1 --directory public
 首次部署前，請在共用專案建立 `class-score-zoe-20261206` Hosting 網站，或把 `.firebaserc` 的 `score` 目標改成實際的網站 ID。
 
 ```sh
-firebase deploy --only firestore:rules,hosting:score
+firebase deploy --only hosting:score
 ```
 
-共用 Firestore 規則以本專案的 `firestore.rules` 為準，其中保留聯絡簿與作業的權限。部署其他兩個網站時使用各自的 `--only hosting` 指令，避免覆蓋成績權限。
+三個網站共用的正式 Firestore 規則統一由本專案的 `firestore.rules` 管理。更新共用規則時，在此專案執行：
+
+```sh
+firebase deploy --only firestore:rules
+```
+
+`class_contact` 與 `class_homework` 更新網站時，各自在對應專案部署 Hosting。
 
 ## 模擬器
 
