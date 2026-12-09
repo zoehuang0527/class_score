@@ -3,7 +3,7 @@ import {
   connectAuthEmulator, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
 import {
-  collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp, setDoc,
+  collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc,
 } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js';
 import { archiveKey, archiveSnapshot, isLinkedExam, linkedItems, submittedChanges } from './data.js';
 
@@ -82,6 +82,7 @@ export function connect(config, emulate, callbacks) {
     signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
     signOut: () => signOut(auth),
     create: (id, fields) => setDoc(doc(sources.manual, id), { ...fields, scores: {}, statuses: {} }),
+    edit: (id, fields) => updateDoc(doc(sources.manual, id), fields),
     update: (item, changes) => setDoc(doc(sources[item.source], item.id), changes, { merge: true }),
     submitAll: (item) => runTransaction(db, async (transaction) => {
       const target = doc(sources[item.source], item.id);

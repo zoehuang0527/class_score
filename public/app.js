@@ -10,6 +10,7 @@ const archiveDialog = $('#archive-dialog');
 const itemForm = $('#item-form');
 const signInForm = $('#sign-in');
 const markAll = $('#mark-all');
+const editButton = $('#edit-item');
 const archiveButton = $('#archive-item');
 const restoreButton = $('#restore-item');
 const historyStudent = $('#history-student');
@@ -19,6 +20,7 @@ let store;
 let noticeTimer;
 let preferredItem;
 let archiveTarget;
+let editingId;
 const writes = new Set();
 const drafts = new WeakSet();
 
@@ -246,11 +248,12 @@ function render() {
 
   archiveButton.hidden = isArchive;
   archiveButton.disabled = state.busy;
+  editButton.hidden = isArchive || item.source !== 'manual';
+  editButton.disabled = state.busy;
   restoreButton.hidden = !isArchive;
   restoreButton.disabled = state.busy;
   markAll.hidden = isArchive;
   markAll.disabled = state.busy || !Object.keys(submittedChanges(item.statuses)).length;
-  markAll.title = '將有應試的學生標記為已交，保留缺考狀態';
   const key = itemKey(item);
   for (const { student, score, correction } of studentControls) {
     const status = item.statuses[student] ?? 'missing';
@@ -432,7 +435,7 @@ markAll.addEventListener('click', async () => {
   try {
     await Promise.all([...writes]);
     await store.submitAll(item);
-    notify('已將有應試的學生標記為已交。');
+    notify('已將未交的訂正改為已交。');
   } catch {
     notify('無法批次儲存訂正狀態，請再試一次。');
   } finally {
@@ -441,15 +444,34 @@ markAll.addEventListener('click', async () => {
   }
 });
 
-$('#new-item').addEventListener('click', () => {
+function openExamForm(item) {
+  editingId = item?.id;
   itemForm.reset();
   formError(itemForm);
-  itemForm.elements.examDate.value = taipeiDate();
+  const fields = itemForm.elements;
+  fields.examDate.value = item?.examDate ?? taipeiDate();
+  if (item) {
+    fields.subject.value = item.subject ?? '';
+    fields.examType.value = item.examType ?? '';
+    fields.title.value = item.title;
+    fields.detail.value = item.detail;
+  }
+  $('#dialog-title').textContent = item ? '編輯考試' : '新增考試';
+  itemForm.querySelector('[type="submit"]').textContent = item ? '儲存變更' : '新增考試';
   dialog.showModal();
+}
+
+$('#new-item').addEventListener('click', () => openExamForm());
+editButton.addEventListener('click', () => {
+  const item = currentItem();
+  if (item?.source === 'manual' && item.archivedAt === undefined) openExamForm(item);
 });
 
 dialog.querySelectorAll('.close, .cancel').forEach((button) => {
   button.addEventListener('click', () => dialog.close());
+});
+dialog.addEventListener('cancel', (event) => {
+  if (itemForm.getAttribute('aria-busy') === 'true') event.preventDefault();
 });
 
 itemForm.addEventListener('submit', async (event) => {
@@ -464,22 +486,28 @@ itemForm.addEventListener('submit', async (event) => {
     return;
   }
   formError(itemForm);
-  const id = crypto.randomUUID();
-  preferredItem = `manual/${id}`;
+  const isEditing = Boolean(editingId);
+  const id = editingId ?? crypto.randomUUID();
+  const key = `manual/${id}`;
+  if (!isEditing) preferredItem = key;
   itemForm.setAttribute('aria-busy', 'true');
-  const submit = itemForm.querySelector('[type="submit"]');
-  submit.disabled = true;
+  const buttons = itemForm.querySelectorAll('button');
+  buttons.forEach((button) => { button.disabled = true; });
   try {
-    state.view = 'active';
-    await store.create(id, fields);
+    if (isEditing) {
+      await store.edit(id, fields);
+    } else {
+      state.view = 'active';
+      await store.create(id, fields);
+    }
     dialog.close();
-    notify('已新增考試。');
+    notify(isEditing ? '已儲存考試變更。' : '已新增考試。');
   } catch {
-    if (preferredItem === `manual/${id}`) preferredItem = null;
-    formError(itemForm, '無法新增考試，請再試一次。');
+    if (!isEditing && preferredItem === key) preferredItem = null;
+    formError(itemForm, isEditing ? '無法儲存考試變更，請再試一次。' : '無法新增考試，請再試一次。');
   } finally {
     itemForm.removeAttribute('aria-busy');
-    submit.disabled = false;
+    buttons.forEach((button) => { button.disabled = false; });
   }
 });
 

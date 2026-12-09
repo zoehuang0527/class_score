@@ -34,13 +34,26 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
 
+    function entryIsBeingDeleted(id) {
+      let path = /databases/$(database)/documents/entries/$(id);
+      return exists(path) && !existsAfter(path);
+    }
+
+    function noLinkedRecordsAfter(id) {
+      let key = 'contact_' + id;
+      return !existsAfter(/databases/$(database)/documents/homeworkContactProgress/$(id)) &&
+        !existsAfter(/databases/$(database)/documents/homeworkArchives/$(key)) &&
+        !existsAfter(/databases/$(database)/documents/scoreContactProgress/$(id)) &&
+        !existsAfter(/databases/$(database)/documents/scoreArchives/$(key));
+    }
+
     match /entries/{id} {
       allow read: if hasRole(['teacher', 'reader']);
       allow create: if hasRole(['teacher']) && validEntry(request.resource.data) &&
         request.resource.data.createdAt == request.time;
       allow update: if hasRole(['teacher']) && validEntry(request.resource.data) &&
         request.resource.data.createdAt == resource.data.createdAt;
-      allow delete: if hasRole(['teacher']);
+      allow delete: if hasRole(['teacher']) && noLinkedRecordsAfter(id);
     }
 
     function validStudentKeys(values) {
@@ -99,7 +112,8 @@ service cloud.firestore {
 
     match /homeworkArchives/{key} {
       allow read: if hasRole(['teacher']);
-      allow delete: if hasRole(['teacher']) && canRestore(resource.data);
+      allow delete: if hasRole(['teacher']) &&
+        ((resource.data.source == 'contact' && entryIsBeingDeleted(resource.data.id)) || canRestore(resource.data));
       allow create: if hasRole(['teacher']) &&
         request.resource.data.keys().hasOnly([
           'id', 'source', 'title', 'detail', 'category', 'dueDate', 'statuses', 'archivedAt'
@@ -113,6 +127,7 @@ service cloud.firestore {
 
     match /homeworkContactProgress/{id} {
       allow read: if hasRole(['teacher']);
+      allow delete: if hasRole(['teacher']) && entryIsBeingDeleted(id);
       allow create, update: if hasRole(['teacher']) && isLinkedItem(id) && !isArchived('contact', id) &&
         request.resource.data.keys().hasOnly(['statuses']) &&
         validStatuses(request.resource.data.statuses);
@@ -207,6 +222,7 @@ service cloud.firestore {
 
     match /scoreContactProgress/{id} {
       allow read: if hasRole(['teacher']);
+      allow delete: if hasRole(['teacher']) && entryIsBeingDeleted(id);
       allow create, update: if hasRole(['teacher']) && linkedExam(id) && !examArchived('contact', id) &&
         request.resource.data.keys().hasOnly(['scores', 'statuses']) && validExamProgress(request.resource.data);
     }
@@ -215,13 +231,13 @@ service cloud.firestore {
       allow read: if hasRole(['teacher']);
       allow create: if hasRole(['teacher']) && validManualExam(request.resource.data);
       allow update: if hasRole(['teacher']) && !examArchived('manual', id) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scores', 'statuses']) &&
-        validExamProgress(request.resource.data);
+        validManualExam(request.resource.data);
     }
 
     match /scoreArchives/{key} {
       allow read: if hasRole(['teacher']);
-      allow delete: if hasRole(['teacher']) && canRestoreExam(resource.data);
+      allow delete: if hasRole(['teacher']) &&
+        ((resource.data.source == 'contact' && entryIsBeingDeleted(resource.data.id)) || canRestoreExam(resource.data));
       allow create: if hasRole(['teacher']) &&
         request.resource.data.keys().hasOnly([
           'id', 'source', 'title', 'detail', 'examDate', 'scores', 'statuses', 'archivedAt', 'subject', 'examType'

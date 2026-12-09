@@ -49,7 +49,7 @@ export function historyGroups(items) {
 }
 
 export function submittedChanges(saved = {}) {
-  return Object.fromEntries(students.filter((student) => !['absent', 'submitted'].includes(saved[student]))
+  return Object.fromEntries(students.filter((student) => (saved[student] ?? 'missing') === 'missing')
     .map((student) => [student, 'submitted']));
 }
 
@@ -147,6 +147,9 @@ export function previewStore(render) {
     },
     async create(id, fields) {
       save({ ...data, manual: [...data.manual, { id, ...fields, scores: {}, statuses: {} }] });
+    },
+    async edit(id, fields) {
+      save({ ...data, manual: data.manual.map((item) => item.id === id ? { ...item, ...fields } : item) });
     },
     async update(item, changes) {
       update(item, changes);
