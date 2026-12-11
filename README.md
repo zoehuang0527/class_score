@@ -24,11 +24,13 @@ python3 -m http.server 43273 --bind 127.0.0.1 --directory public
 firebase deploy --only hosting:score
 ```
 
-三個網站共用的正式 Firestore 規則統一由本專案的 `firestore.rules` 管理。更新共用規則時，在此專案執行：
+三個網站共用的正式 Firestore 規則及索引由本專案管理。只更新規則時，在此專案執行：
 
 ```sh
 firebase deploy --only firestore:rules
 ```
+
+首次部署作業系統的學期功能時，在本專案執行 `firebase deploy --only firestore:rules,firestore:indexes`。等封存查詢索引建置完成後，再部署作業 Hosting。
 
 `class_contact` 與 `class_homework` 更新網站時，各自在對應專案部署 Hosting。
 

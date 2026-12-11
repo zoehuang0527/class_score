@@ -80,6 +80,18 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/homeworkArchives/$(key));
     }
 
+    function validHomeworkTerm(data) {
+      let term = data.get('termId', 'legacy');
+      return term is string && term.matches('[a-zA-Z0-9-]{1,64}');
+    }
+
+    match /homeworkSettings/{id} {
+      allow get: if id == 'terms' && hasRole(['teacher']);
+      allow create, update: if id == 'terms' && hasRole(['teacher']) &&
+        request.resource.data.keys().hasOnly(['terms']) &&
+        request.resource.data.terms is list && request.resource.data.terms.size() <= 80;
+    }
+
     function matchesArchive(data, original, dueDate, statuses) {
       return data.category in ['materials', 'homework'] && data.category == original.category &&
         data.title == original.title && data.detail == original.detail &&
@@ -95,7 +107,13 @@ service cloud.firestore {
 
     function matchesManualArchive(data) {
       let original = get(/databases/$(database)/documents/homeworkManualItems/$(data.id)).data;
-      return matchesArchive(data, original, original.dueDate, original.statuses);
+      return data.get('termId', 'legacy') == original.get('termId', 'legacy') &&
+        matchesArchive(data, original, original.dueDate, original.statuses);
+    }
+
+    function matchesRestoredHomework(data, restored) {
+      return restored.get('termId', 'legacy') == data.get('termId', 'legacy') &&
+        matchesArchive(data, restored, restored.dueDate, restored.statuses);
     }
 
     function canRestore(data) {
@@ -103,11 +121,7 @@ service cloud.firestore {
       let restored = /databases/$(database)/documents/homeworkManualItems/$(restoredId);
       return data.source == 'manual'
         ? existsAfter(/databases/$(database)/documents/homeworkManualItems/$(data.id))
-        : isLinkedItem(data.id) || (existsAfter(restored) &&
-          getAfter(restored).data == {
-            'category': data.category, 'title': data.title, 'detail': data.detail,
-            'dueDate': data.dueDate, 'statuses': data.statuses
-          });
+        : isLinkedItem(data.id) || (existsAfter(restored) && matchesRestoredHomework(data, getAfter(restored).data));
     }
 
     match /homeworkArchives/{key} {
@@ -116,8 +130,8 @@ service cloud.firestore {
         ((resource.data.source == 'contact' && entryIsBeingDeleted(resource.data.id)) || canRestore(resource.data));
       allow create: if hasRole(['teacher']) &&
         request.resource.data.keys().hasOnly([
-          'id', 'source', 'title', 'detail', 'category', 'dueDate', 'statuses', 'archivedAt'
-        ]) && request.resource.data.id is string && request.resource.data.id.matches('[^/]+') &&
+          'id', 'source', 'title', 'detail', 'category', 'dueDate', 'statuses', 'archivedAt', 'termId'
+        ]) && validHomeworkTerm(request.resource.data) && request.resource.data.id is string && request.resource.data.id.matches('[^/]+') &&
         request.resource.data.source in ['contact', 'manual'] &&
         key == request.resource.data.source + '_' + request.resource.data.id &&
         request.resource.data.archivedAt == request.time &&
@@ -133,18 +147,20 @@ service cloud.firestore {
         validStatuses(request.resource.data.statuses);
     }
 
+    function validManualHomework(data) {
+      return data.keys().hasOnly(['category', 'title', 'detail', 'dueDate', 'statuses', 'termId']) &&
+        validHomeworkTerm(data) && data.category in ['materials', 'homework'] &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+        data.detail is string && data.detail.size() <= 1500 &&
+        isDate(data.dueDate) && validStatuses(data.statuses);
+    }
+
     match /homeworkManualItems/{id} {
       allow read: if hasRole(['teacher']);
-      allow create: if hasRole(['teacher']) &&
-        request.resource.data.keys().hasOnly(['category', 'title', 'detail', 'dueDate', 'statuses']) &&
-        request.resource.data.category in ['materials', 'homework'] &&
-        request.resource.data.title is string &&
-        request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100 &&
-        request.resource.data.detail is string && request.resource.data.detail.size() <= 1500 &&
-        isDate(request.resource.data.dueDate) && validStatuses(request.resource.data.statuses);
+      allow create: if hasRole(['teacher']) && validManualHomework(request.resource.data);
       allow update: if hasRole(['teacher']) && !isArchived('manual', id) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statuses']) &&
-        validStatuses(request.resource.data.statuses);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['category', 'title', 'detail', 'dueDate', 'statuses']) &&
+        validManualHomework(request.resource.data);
     }
 
     // Scores are integer hundredths. A null score represents a cleared cell.
